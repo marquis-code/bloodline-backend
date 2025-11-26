@@ -1,42 +1,21 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common"
-import { JwtService } from "@nestjs/jwt"
-import { UsersService } from "../users/users.service"
-import { InjectModel } from "@nestjs/mongoose"
+import { Injectable } from "@nestjs/common"
+import type { JwtService } from "@nestjs/jwt"
 import * as bcrypt from "bcryptjs"
-import { LoginDto } from "./dto/login.dto"
 
 @Injectable()
 export class AuthService {
-  constructor(
-    private usersService: UsersService,
-    private jwtService: JwtService,
-  ) {}
+  constructor(private jwtService: JwtService) {}
 
-  async validateUser(email: string, password: string): Promise<any> {
-    const user = await this.usersService.findByEmail(email)
-    if (user && (await bcrypt.compare(password, user.password))) {
-      const { password, ...result } = user.toObject()
-      return result
-    }
-    return null
+  async hashPassword(password: string): Promise<string> {
+    const salt = await bcrypt.genSalt(10)
+    return bcrypt.hash(password, salt)
   }
 
-  async login(loginDto: LoginDto) {
-    const user = await this.validateUser(loginDto.email, loginDto.password)
-    if (!user) {
-      throw new UnauthorizedException("Invalid credentials")
-    }
+  async comparePasswords(password: string, hash: string): Promise<boolean> {
+    return bcrypt.compare(password, hash)
+  }
 
-    const payload = { email: user.email, sub: user._id, role: user.role }
-    return {
-      access_token: this.jwtService.sign(payload),
-      user: {
-        id: user._id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
-    }
+  generateToken(userId: string): string {
+    return this.jwtService.sign({ sub: userId })
   }
 }
